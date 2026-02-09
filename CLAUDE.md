@@ -482,6 +482,90 @@ SOAX прокси обеспечивает динамическую ротаци
 
 **Секция CONCLUSION в PDF:** если присутствует AI summary (`report.ai_summary`), детальный разбор по тестам (`_add_test_analysis`) не дублируется, т.к. AI summary уже содержит анализ каждого теста. Детальный разбор добавляется только в fallback-режиме (без AI).
 
+## Валидация redirect-страниц (RedirectValidator)
+
+После создания депозитной транзакции агент проверяет платёжную страницу, если метод использует redirect.
+
+**Файл:** `core/redirect_validator.py`
+
+**Условия запуска валидации (agent.py `_execute_test`):**
+
+1. `redirect_config.enabled = true` (env `REDIRECT_VALIDATION_ENABLED`, по умолчанию true)
+2. Playwright установлен и запущен (`pip install playwright && playwright install chromium`)
+3. `transaction_request_data` получен из БД (запись в `transaction_requests` найдена)
+4. `method.response_type == 'redirect'` (из `default_fields.responseType` в `merchant_payment_method`)
+5. Redirect URL извлечён из ответа ПС или result транзакции
+
+**Источники redirect URL (приоритет):**
+
+1. **Ответ ПС** — `transaction_requests.response` (основной источник)
+2. **Result транзакции** — `transactions.result` (fallback, если в ответе ПС URL не найден)
+
+Оба источника обрабатываются одной функцией `RedirectValidator.extract_redirect_url()`.
+
+### Поддерживаемые форматы extract_redirect_url
+
+| Формат | ПС | JSON path | Пример |
+|--------|-------|-----------|--------|
+| Format 1 | cobranto | `details.payment_form` | `{"details": {"payment_form": "https://..."}}` |
+| Format 2 | flashpay/eaglepay | `data.payData` (when `payDataType == 'url'`) | `{"data": {"payDataType": "url", "payData": "https://..."}}` |
+| Format 2b | macpay | `data.trade_url` | `{"data": {"trade_url": "https://..."}}` |
+| Format 2c | tgpay и подобные | `data.url`, `data.redirect_url`, `data.redirectUrl`, `data.pay_url`, `data.payUrl`, `data.payment_url` | `{"data": {"redirectUrl": "https://..."}}` |
+| Format 2d | solvex и подобные | `result.redirectUrl`, `result.redirect_url`, `result.payUrl`, `result.pay_url`, `result.url` | `{"result": {"redirectUrl": "https://..."}}` |
+| Format 3 | settlepay | `response.result.pay_url`, `response.result.payUrl`, `response.result.redirect_url`, `response.result.redirectUrl`, `response.result.url` | `{"response": {"result": {"pay_url": "https://..."}}}` |
+| Format 4 | 911pay и generic | Прямые ключи: `redirectUrl`, `redirect_url`, `payUrl`, `pay_url`, `payment_link`, `trade_url`, `url` | `{"redirectUrl": "https://..."}` |
+
+Форматы проверяются последовательно (1 → 2 → 2b → 2c → 2d → 3 → 4), используется первый найденный URL.
+
+**Формат transactions.result для депозитов (пример Solvex):**
+```json
+{
+  "data": {
+    "type": "redirect",
+    "message": "Please go to the payment form.",
+    "redirectUrl": "https://engine.pspy.io/payment/abc123"
+  },
+  "success": true,
+  "externalId": "abc123"
+}
+```
+Извлекается через Format 2c (`data.redirectUrl`).
+
+### Что проверяет валидация страницы
+
+- HTTP статус и время загрузки
+- Пустая страница (< 50 символов текста)
+- Stack trace и технические ошибки (500, 502, 503, 404)
+- Платёжные ошибки (declined, rejected, expired)
+- AI-анализ содержимого страницы (Claude)
+- Скриншот (сохраняется в `Reports/screenshots/`)
+
+### Конфигурация (.env)
+
+```bash
+REDIRECT_VALIDATION_ENABLED=true       # Включить/выключить валидацию (по умолчанию true)
+REDIRECT_BROWSER_TIMEOUT=30000         # Таймаут запуска браузера (мс)
+REDIRECT_PAGE_TIMEOUT=20000            # Таймаут загрузки страницы (мс)
+REDIRECT_PAGE_SETTLE_DELAY=3000        # Ожидание после загрузки для JS-рендеринга (мс)
+REDIRECT_USE_AI_ANALYSIS=true          # AI-анализ страницы через Claude
+REDIRECT_IS_MOBILE=true                # Мобильная эмуляция (iPhone 14 Pro)
+REDIRECT_VIEWPORT_WIDTH=393            # Ширина viewport
+REDIRECT_VIEWPORT_HEIGHT=852           # Высота viewport
+```
+
+### CLI команды
+
+```bash
+# Полный тест с валидацией redirect-страницы
+python main.py test-full -m 1985 --telegram
+
+# Принудительная валидация (даже если responseType != redirect)
+python main.py test-full -m 1985 --force-redirect-validation
+
+# Валидация страницы по URL без создания транзакции
+python main.py validate-page "https://engine.pspy.io/payment/abc123" --ai-analysis --screenshot
+```
+
 ## Важные параметры
 
 - **USE_MOCK_PAYMENTS**: Использовать mock или реальный Valor API

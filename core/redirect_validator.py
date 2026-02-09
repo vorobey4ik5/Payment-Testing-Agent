@@ -92,16 +92,18 @@ class RedirectValidator:
     @staticmethod
     def extract_redirect_url(ps_response: Any) -> Optional[str]:
         """
-        Extract redirect URL from payment system response.
+        Extract redirect URL from payment system response or transaction result.
 
-        Supports known PS response formats:
-        - cobranto: details.payment_form
-        - flashpay: data.payData when payDataType == 'url'
-        - macpay: data.trade_url
-        - tgpay: data.url, data.redirect_url, data.pay_url
-        - settlepay: response.result.pay_url
-        - 911pay: payment_link
-        - Direct keys: redirectUrl, redirect_url, payUrl, pay_url, payment_link, trade_url, url
+        Supports known PS response formats (checked in order):
+        - Format 1: cobranto — details.payment_form
+        - Format 2: flashpay/eaglepay — data.payData (when payDataType == 'url')
+        - Format 2b: macpay — data.trade_url
+        - Format 2c: tgpay and similar — data.url, data.redirectUrl, data.pay_url, etc.
+        - Format 2d: solvex and similar — result.redirectUrl, result.url, etc.
+        - Format 3: settlepay — response.result.pay_url
+        - Format 4: 911pay and generic — direct keys: redirectUrl, pay_url, payment_link, etc.
+
+        Also used as fallback for transactions.result (e.g. data.redirectUrl via Format 2c).
         """
         if not ps_response or not isinstance(ps_response, dict):
             return None
@@ -138,6 +140,16 @@ class RedirectValidator:
             if isinstance(data, dict):
                 for key in ('url', 'redirect_url', 'redirectUrl', 'pay_url', 'payUrl', 'payment_url'):
                     val = data.get(key)
+                    if val and isinstance(val, str) and val.startswith(('http://', 'https://')):
+                        url = val
+                        break
+
+        # Format 2d: solvex and similar — result.redirectUrl, result.url, etc.
+        if not url:
+            result_obj = ps_response.get('result')
+            if isinstance(result_obj, dict):
+                for key in ('redirectUrl', 'redirect_url', 'payUrl', 'pay_url', 'url'):
+                    val = result_obj.get(key)
                     if val and isinstance(val, str) and val.startswith(('http://', 'https://')):
                         url = val
                         break

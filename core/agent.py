@@ -404,7 +404,14 @@ class PaymentTestingAgent:
                     ps_resp = transaction_request_data.get('response', {}) or {}
                     redirect_url = RedirectValidator.extract_redirect_url(ps_resp)
                     if not redirect_url:
-                        logger.debug(f"responseType=redirect but no redirect URL extracted from PS response")
+                        logger.debug(f"No redirect URL in PS response, trying transaction result...")
+                        tx_result = transaction_request_data.get('transaction_result', {}) or {}
+                        if isinstance(tx_result, dict):
+                            redirect_url = RedirectValidator.extract_redirect_url(tx_result)
+                            if redirect_url:
+                                logger.info(f"Redirect URL found in transaction result")
+                    if not redirect_url:
+                        logger.debug(f"responseType=redirect but no redirect URL extracted from PS response or transaction result")
                     if redirect_url:
                         logger.info(f"Redirect URL found (responseType={response_type}): {redirect_url[:80]}...")
                         # Note: proxy_url is disabled for redirect validation

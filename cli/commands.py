@@ -445,7 +445,8 @@ def _print_redirect_validation(rd: dict) -> None:
         summary = ai.get('summary', '')
         page_type = ai.get('page_type', '')
         if summary:
-            click.echo(f"     AI Analysis: [{page_type}] {summary[:100]}")
+            safe_summary = summary[:100].encode('ascii', errors='replace').decode('ascii')
+            click.echo(f"     AI Analysis: [{page_type}] {safe_summary}")
 
     screenshot = rd.get('screenshot_path')
     if screenshot:

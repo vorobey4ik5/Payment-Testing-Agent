@@ -168,7 +168,7 @@ class TestReport:
         """Создание отчета из списка результатов"""
         passed = sum(1 for r in results if r.is_success)
         failed = len(results) - passed
-        avg_time = sum(r.response_time_ms for r in results) / len(results) if results else 0
+        avg_time = sum(float(r.response_time_ms) for r in results) / len(results) if results else 0
 
         # Определяем общий статус
         if any(r.severity == "critical" for r in results):

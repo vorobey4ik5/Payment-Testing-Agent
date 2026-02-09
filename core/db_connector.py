@@ -735,7 +735,8 @@ class FinDatabaseConnector:
             t.amount,
             t.currency,
             t.status as transaction_status,
-            t.payload
+            t.payload,
+            t.result as transaction_result
         FROM public.transaction_requests tr
         JOIN public.transactions t ON t.id = tr.transaction_id
         WHERE t.payment_method_id = %s
@@ -758,7 +759,7 @@ class FinDatabaseConnector:
                     if row:
                         result = dict(row)
                         # Парсим JSON поля response и request
-                        for json_field in ['response', 'request', 'payload']:
+                        for json_field in ['response', 'request', 'payload', 'transaction_result']:
                             if json_field in result and result[json_field]:
                                 if isinstance(result[json_field], str):
                                     try:
