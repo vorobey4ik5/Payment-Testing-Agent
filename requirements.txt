@@ -1,0 +1,38 @@
+# Payment Testing Agent Dependencies
+
+# AI Integration
+anthropic>=0.18.0
+
+# Database
+psycopg2-binary>=2.9.9
+PySocks>=1.7.1
+
+# HTTP Client
+aiohttp>=3.9.0
+aiohttp-socks>=0.8.0  # SOCKS5 proxy support
+requests>=2.31.0  # Sync HTTP client (fallback for HTTP proxy, aiohttp incompatible with SOAX)
+
+# CLI
+click>=8.1.0
+
+# Configuration
+python-dotenv>=1.0.0
+
+# Data Validation
+pydantic>=2.5.0
+
+# Testing
+pytest>=8.0.0
+pytest-asyncio>=0.23.0
+
+# Logging
+structlog>=24.1.0
+
+# PDF Reports
+fpdf2>=2.7.0
+
+# Browser automation (redirect page validation)
+playwright>=1.40.0
+
+# Utilities
+tenacity>=8.2.0
