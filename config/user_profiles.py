@@ -77,6 +77,7 @@ GEO_CURRENCY_MAP = {
     'BR': 'BRL',   # Бразилия - Brazilian Real
     'BD': 'BDT',   # Бангладеш - Bangladeshi Taka
     'CO': 'COP',   # Колумбия - Colombian Peso
+    'CI': 'XOF',   # Кот-д'Ивуар - West African CFA Franc
 }
 
 # Обратный маппинг: валюта -> гео

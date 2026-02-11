@@ -335,7 +335,9 @@ class TransactionGenerator:
             if isinstance(fields, list):
                 for field in fields:
                     if isinstance(field, dict):
-                        field_name = field.get('name') or field.get('key')
+                        # internal_name используется для API payload (например "phone"),
+                        # name - UI-имя поля (например "ivory_coast_phone")
+                        field_name = field.get('internal_name') or field.get('name') or field.get('key')
                         if field_name:
                             inner_payload[field_name] = self._get_test_value(field_name, field)
 

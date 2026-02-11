@@ -638,7 +638,9 @@ class ValorPaymentClient:
             if isinstance(fields, list):
                 for field in fields:
                     if isinstance(field, dict):
-                        field_name = field.get('name') or field.get('key')
+                        # internal_name используется для API payload (например "phone"),
+                        # name - UI-имя поля (например "ivory_coast_phone")
+                        field_name = field.get('internal_name') or field.get('name') or field.get('key')
                         if field_name:
                             inner_payload[field_name] = self._get_test_value_for_field(field)
 
@@ -653,8 +655,26 @@ class ValorPaymentClient:
                         # Если значение уже задано напрямую
                         inner_payload[field_name] = field_config
 
-        # НЕ добавляем дефолтные поля first_name/last_name
-        # Они будут добавлены только если присутствуют в fields метода
+        # Если fields пустой, но метод требует phone (мобильные платежи) —
+        # добавляем phone с форматом по гео из default_fields или метода
+        if 'phone' not in inner_payload and method.geo:
+            # Маппинг гео → формат телефона для fallback
+            geo_phone_formats = {
+                'CI': '+225',   # Кот-д'Ивуар (+225 + 10 цифр)
+                'PH': '+63',    # Филиппины
+                'IN': '+91',    # Индия
+                'MY': '+60',    # Малайзия
+                'SG': '+65',    # Сингапур
+                'BR': '+55',    # Бразилия
+                'BD': '+880',   # Бангладеш
+                'CO': '+57',    # Колумбия
+            }
+            prefix = geo_phone_formats.get(method.geo)
+            if prefix:
+                # Генерируем 10-значный номер с правильным префиксом
+                phone_digits = ''.join([str(random.randint(0, 9)) for _ in range(10)])
+                inner_payload['phone'] = f"{prefix}{phone_digits}"
+                logger.debug(f"Добавлен fallback phone для гео {method.geo}: {inner_payload['phone']}")
 
         # Перезаписываем кастомными значениями если переданы
         if custom_payload:
@@ -662,12 +682,33 @@ class ValorPaymentClient:
 
         return inner_payload
 
+    def _generate_phone_from_mask(self, mask: str) -> str:
+        """
+        Генерация телефонного номера на основе маски.
+
+        Маска: "+225##########" → "+225" + 10 случайных цифр.
+        Символ '#' заменяется на случайную цифру.
+        """
+        result = []
+        for ch in mask:
+            if ch == '#':
+                result.append(str(random.randint(0, 9)))
+            else:
+                result.append(ch)
+        return ''.join(result)
+
     def _get_test_value_for_field(self, field: Dict[str, Any]) -> Any:
         """
         Получение тестового значения для поля на основе его типа/имени.
+        Если у поля есть mask (например для phone), генерирует значение по маске.
         """
-        field_name = (field.get('name') or field.get('key', '')).lower()
+        field_name = (field.get('internal_name') or field.get('name') or field.get('key', '')).lower()
         field_type = field.get('type', 'string').lower()
+        field_mask = field.get('mask', '')
+
+        # Если поле имеет маску и это телефон — генерируем по маске
+        if field_mask and ('phone' in field_name or field_type == 'phone'):
+            return self._generate_phone_from_mask(field_mask)
 
         # Тестовые значения по имени поля
         test_values = {
