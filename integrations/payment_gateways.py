@@ -676,6 +676,12 @@ class ValorPaymentClient:
                 inner_payload['phone'] = f"{prefix}{phone_digits}"
                 logger.debug(f"Добавлен fallback phone для гео {method.geo}: {inner_payload['phone']}")
 
+        # Генерируем случайный otp_code для методов, требующих OTP (например FairPay Orange)
+        if 'otp_code' not in inner_payload:
+            otp_code = ''.join([str(random.randint(0, 9)) for _ in range(6)])
+            inner_payload['otp_code'] = otp_code
+            logger.debug(f"Добавлен случайный otp_code: {otp_code}")
+
         # Перезаписываем кастомными значениями если переданы
         if custom_payload:
             inner_payload.update(custom_payload)
