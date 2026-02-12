@@ -677,11 +677,18 @@ class ValorPaymentClient:
                 inner_payload['phone'] = f"{prefix}{phone_digits}"
                 logger.debug(f"Добавлен fallback phone для гео {method.geo}: {inner_payload['phone']}")
 
-        # Генерируем случайный otp_code для методов, требующих OTP (например FairPay Orange)
-        if 'otp_code' not in inner_payload:
-            otp_code = ''.join([str(random.randint(0, 9)) for _ in range(6)])
-            inner_payload['otp_code'] = otp_code
-            logger.debug(f"Добавлен случайный otp_code: {otp_code}")
+        # Генерируем случайный otp_code только если метод имеет такое поле в fields
+        if 'otp_code' not in inner_payload and method.fields:
+            field_names = {
+                (f.get('internal_name') or f.get('name') or f.get('key', '')).lower()
+                for f in (method.fields if isinstance(method.fields, list) else
+                          [{'name': k, **v} if isinstance(v, dict) else {'name': k}
+                           for k, v in method.fields.items()] if isinstance(method.fields, dict) else [])
+            }
+            if 'otp_code' in field_names:
+                otp_code = ''.join([str(random.randint(0, 9)) for _ in range(6)])
+                inner_payload['otp_code'] = otp_code
+                logger.debug(f"Добавлен случайный otp_code: {otp_code}")
 
         # Перезаписываем кастомными значениями если переданы
         if custom_payload:
@@ -716,6 +723,10 @@ class ValorPaymentClient:
         # Если поле имеет маску и это телефон — генерируем по маске
         if field_mask and ('phone' in field_name or field_type == 'phone'):
             return self._generate_phone_from_mask(field_mask)
+
+        # OTP код — случайные 6 цифр
+        if 'otp' in field_name:
+            return ''.join([str(random.randint(0, 9)) for _ in range(6)])
 
         # Тестовые значения по имени поля
         test_values = {
