@@ -668,6 +668,7 @@ class ValorPaymentClient:
                 'BR': '+55',    # Бразилия
                 'BD': '+880',   # Бангладеш
                 'CO': '+57',    # Колумбия
+                'EG': '+20',    # Египет
             }
             prefix = geo_phone_formats.get(method.geo)
             if prefix:
